@@ -1,5 +1,6 @@
 package com.example.qrlog.ui
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -17,7 +18,28 @@ fun AppNavigation(viewModel: InventarioViewModel = viewModel()) {
             InventarioScreen(
                 viewModel = viewModel,
                 onAdicionarClick = { navController.navigate("cadastro") },
+                onEscanearClick = { navController.navigate("scanner") },
                 onItemClick = { itemId -> navController.navigate("detalhes/$itemId") }
+            )
+        }
+
+        composable("scanner") {
+            ScannerScreen(
+                onCodigoLido = { codigo ->
+                    viewModel.buscarPorCodigo(codigo) { itemExistente ->
+                        if (itemExistente != null) {
+                            navController.navigate("detalhes/${itemExistente.id}") {
+                                popUpTo("scanner") { inclusive = true }
+                            }
+                        } else {
+                            val codigoEncoded = Uri.encode(codigo)
+                            navController.navigate("cadastro?codigo=$codigoEncoded") {
+                                popUpTo("scanner") { inclusive = true }
+                            }
+                        }
+                    }
+                },
+                onVoltar = { navController.popBackStack() }
             )
         }
 
@@ -35,17 +57,24 @@ fun AppNavigation(viewModel: InventarioViewModel = viewModel()) {
         }
 
         composable(
-            route = "cadastro?itemId={itemId}",
+            route = "cadastro?itemId={itemId}&codigo={codigo}",
             arguments = listOf(
                 navArgument("itemId") {
                     type = NavType.IntType
                     defaultValue = -1
+                },
+                navArgument("codigo") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
                 }
             )
         ) { backStackEntry ->
             val itemId = backStackEntry.arguments?.getInt("itemId")?.takeIf { it > 0 }
+            val codigoInicial = backStackEntry.arguments?.getString("codigo")
             CadastroEdicaoScreen(
                 itemId = itemId,
+                codigoInicial = codigoInicial,
                 viewModel = viewModel,
                 onVoltar = { navController.popBackStack() }
             )

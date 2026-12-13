@@ -41,7 +41,11 @@ ativando o  `MIGRATION_1_2`. Ao reabrir, todos os itens estavam preservados, já
 ---
 
 ### Parte D — Leitor de QR Code
-- *(A preencher após a conclusão da Parte D)*
+- **Declaração da permissão de câmera:** `app/src/main/AndroidManifest.xml`
+- **Botão "Escanear" na tela principal:** `ui/InventarioScreen.kt`
+- **Câmera com CameraX (`PreviewView` no `AndroidView`), ML Kit (`FORMAT_QR_CODE` em `ImageAnalysis.Analyzer`), permissão em tempo de execução com tela de recusa/tentar novamente e trava após a primeira leitura (`AtomicBoolean` + `unbindAll()`):** `ui/ScannerScreen.kt`
+- **Busca por código no banco:** `ui/InventarioViewModel.kt` (`buscarPorCodigo`) e `data/InventarioRepository.kt`
+- **Redirecionamento para Detalhes (item existente) ou Cadastro pré-preenchido (código novo):** `ui/AppNavigation.kt` e `ui/CadastroEdicaoScreen.kt` (`codigoInicial`)
 
 ### Parte E — Estudo de Dart
 - **Código Dart:** *(A preencher com o caminho `dart/` e/ou link do DartPad)*

@@ -31,12 +31,13 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun CadastroEdicaoScreen(
     itemId: Int?,
+    codigoInicial: String? = null,
     viewModel: InventarioViewModel,
     onVoltar: () -> Unit
 ) {
     var nome by remember { mutableStateOf("") }
     var categoria by remember { mutableStateOf("") }
-    var codigo by remember { mutableStateOf("") }
+    var codigo by remember { mutableStateOf(codigoInicial.orEmpty()) }
     var quantidadeTexto by remember { mutableStateOf("1") }
     var dataAquisicao by remember { mutableStateOf("") }
     var mensagemErro by remember { mutableStateOf<String?>(null) }

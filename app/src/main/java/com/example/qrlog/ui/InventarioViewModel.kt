@@ -127,4 +127,10 @@ class InventarioViewModel(application: Application) : AndroidViewModel(applicati
             onSucesso()
         }
     }
+
+    fun buscarPorCodigo(codigo: String, onResult: (Item?) -> Unit) {
+        viewModelScope.launch {
+            onResult(repository.buscarPorCodigo(codigo))
+        }
+    }
 }
