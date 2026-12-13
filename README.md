@@ -48,10 +48,16 @@ ativando o  `MIGRATION_1_2`. Ao reabrir, todos os itens estavam preservados, já
 - **Redirecionamento para Detalhes (item existente) ou Cadastro pré-preenchido (código novo):** `ui/AppNavigation.kt` e `ui/CadastroEdicaoScreen.kt` (`codigoInicial`)
 
 ### Parte E — Estudo de Dart
-- **Código Dart:** *(A preencher com o caminho `dart/` e/ou link do DartPad)*
+- **Código Dart (`Categoria`, `Item`, `fromJson`/`toJson`, `buscarItens` e `main` com agrupamento):** `dart/inventario_qr.dart`
 
 
 
 ## Comparação: Dart x Kotlin
 
-*(A preencher na Parte E)*
+Entre meu app e o script em Dart, são bem parecidos em nível de conceito, porém com grandes diferenças na praticidade e verbosidade no código.
+No Kotlin, a `data class` gera automaticamente `equals`, `hashCode`, `toString` e `copy` pelo construtor pirmário,
+ e no Dart tem que ficar declarando campos `final`, nomear os construtores e e os métodos de serialização de dados (`toJson`) manualmente toda hora.
+Sobre o async, o Kotlin usa funções com `suspend` que são executadas dentro das definições de coroutines (como `viewModelScope.launch`),
+deixando o código async de forma sequencial e se cancelando sozinho pelo próprio ciclo de vida; o Dart em vez disso usa `Future` combinado com
+`async`/`await`, que evita callbacks mas roda em single-thread. No final, as duas linguagens têm um bom null safety na hhora de compilar usando `?`
+e os operadores seguros, que acabam reduzindo bastante se não por completo os erros de null.
