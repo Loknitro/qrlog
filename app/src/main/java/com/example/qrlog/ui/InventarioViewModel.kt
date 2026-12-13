@@ -1,10 +1,16 @@
-package com.seu.pacote.ui
+package com.example.qrlog.ui
 
 import android.app.Application
 import android.database.sqlite.SQLiteConstraintException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.qrlog.data.AppDatabase
+import com.example.qrlog.data.InventarioRepository
+import com.example.qrlog.data.ItemDetalhes
+import com.example.qrlog.data.Ordenacao
+import com.example.qrlog.data.PreferenciasDataStore
+import com.example.qrlog.data.TemaApp
+import com.example.qrlog.model.CategoriaComItens
 import com.example.qrlog.model.Item
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -14,37 +20,58 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class InventarioUiState(
-    val itensAgrupados: Map<String, List<Item>> = emptyMap(),
+    val categoriasComItens: List<CategoriaComItens> = emptyList(),
     val categorias: List<String> = listOf("Todas"),
     val categoriaSelecionada: String = "Todas",
-    val textoBusca: String = ""
+    val textoBusca: String = "",
+    val ordenacao: Ordenacao = Ordenacao.NOME,
+    val tema: TemaApp = TemaApp.SISTEMA
 )
 
 class InventarioViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val itemDao = AppDatabase.getInstance(application).itemDao()
+    private val repository: InventarioRepository
+
+    init {
+        val db = AppDatabase.getInstance(application)
+        val prefs = PreferenciasDataStore(application)
+        repository = InventarioRepository(db.itemDao(), db.categoriaDao(), prefs)
+    }
 
     private val _categoriaSelecionada = MutableStateFlow("Todas")
     private val _textoBusca = MutableStateFlow("")
 
     val uiState: StateFlow<InventarioUiState> = combine(
-        itemDao.listarTodos(),
+        repository.categoriasComItens,
         _categoriaSelecionada,
-        _textoBusca
-    ) { itens, categoria, busca ->
-        val categoriasDisponiveis = listOf("Todas") + itens.map { it.categoria }.distinct().sorted()
+        _textoBusca,
+        repository.preferencias
+    ) { grupos, categoriaSelecionada, busca, prefs ->
+        val nomesCategorias = listOf("Todas") + grupos
+            .filter { it.itens.isNotEmpty() }
+            .map { it.categoria.nome }
 
-        val filtrados = itens.filter { item ->
-            val bateCategoria = categoria == "Todas" || item.categoria == categoria
-            val bateBusca = busca.isBlank() || item.nome.contains(busca.trim(), ignoreCase = true)
-            bateCategoria && bateBusca
-        }
+        val gruposFiltrados = grupos
+            .filter { categoriaSelecionada == "Todas" || it.categoria.nome == categoriaSelecionada }
+            .map { grupo ->
+                val itensFiltrados = grupo.itens.filter { item ->
+                    busca.isBlank() || item.nome.contains(busca.trim(), ignoreCase = true)
+                }
+                val itensOrdenados = when (prefs.ordenacao) {
+                    Ordenacao.NOME -> itensFiltrados.sortedBy { it.nome.lowercase() }
+                    Ordenacao.QUANTIDADE -> itensFiltrados.sortedByDescending { it.quantidade }
+                }
+                grupo.copy(itens = itensOrdenados)
+            }
+            .filter { it.itens.isNotEmpty() }
 
         InventarioUiState(
-            itensAgrupados = filtrados.groupBy { it.categoria }.toSortedMap(),
-            categorias = categoriasDisponiveis,
-            categoriaSelecionada = categoria,
-            textoBusca = busca
+            categoriasComItens = gruposFiltrados,
+            categorias = nomesCategorias,
+            categoriaSelecionada = categoriaSelecionada,
+            textoBusca = busca,
+            ordenacao = prefs.ordenacao,
+            tema = prefs.tema
         )
     }.stateIn(
         scope = viewModelScope,
@@ -60,24 +87,33 @@ class InventarioViewModel(application: Application) : AndroidViewModel(applicati
         _textoBusca.value = novoTexto
     }
 
-    fun buscarPorId(id: Int, onResult: (Item?) -> Unit) {
+    fun onOrdenacaoAlterada(ordenacao: Ordenacao) {
+        viewModelScope.launch { repository.salvarOrdenacao(ordenacao) }
+    }
+
+    fun onTemaAlterado(tema: TemaApp) {
+        viewModelScope.launch { repository.salvarTema(tema) }
+    }
+
+    fun buscarDetalhesPorId(id: Int, onResult: (ItemDetalhes?) -> Unit) {
         viewModelScope.launch {
-            onResult(itemDao.buscarPorId(id))
+            onResult(repository.buscarDetalhesPorId(id))
         }
     }
 
     fun salvarItem(
-        item: Item,
+        id: Int,
+        nome: String,
+        nomeCategoria: String,
+        codigo: String,
+        quantidade: Int,
+        dataAquisicao: String?,
         onSucesso: () -> Unit,
         onErroCodigoDuplicado: () -> Unit
     ) {
         viewModelScope.launch {
             try {
-                if (item.id == 0) {
-                    itemDao.inserir(item)
-                } else {
-                    itemDao.atualizar(item)
-                }
+                repository.salvarItem(id, nome, nomeCategoria, codigo, quantidade, dataAquisicao)
                 onSucesso()
             } catch (_: SQLiteConstraintException) {
                 onErroCodigoDuplicado()
@@ -87,7 +123,7 @@ class InventarioViewModel(application: Application) : AndroidViewModel(applicati
 
     fun excluirItem(item: Item, onSucesso: () -> Unit) {
         viewModelScope.launch {
-            itemDao.excluir(item)
+            repository.excluirItem(item)
             onSucesso()
         }
     }

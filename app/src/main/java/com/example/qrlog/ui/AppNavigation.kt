@@ -7,7 +7,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.seu.pacote.ui.InventarioViewModel
 
 @Composable
 fun AppNavigation(viewModel: InventarioViewModel = viewModel()) {

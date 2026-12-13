@@ -30,8 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.qrlog.model.Item
-import com.seu.pacote.ui.InventarioViewModel
+import com.example.qrlog.data.ItemDetalhes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,12 +40,12 @@ fun DetalhesScreen(
     onVoltar: () -> Unit,
     onEditarClick: (Int) -> Unit
 ) {
-    var item by remember { mutableStateOf<Item?>(null) }
+    var detalhes by remember { mutableStateOf<ItemDetalhes?>(null) }
     var mostrarDialogExclusao by remember { mutableStateOf(false) }
 
     LaunchedEffect(itemId) {
-        viewModel.buscarPorId(itemId) { encontrado ->
-            item = encontrado
+        viewModel.buscarDetalhesPorId(itemId) { encontrado ->
+            detalhes = encontrado
         }
     }
 
@@ -62,7 +61,7 @@ fun DetalhesScreen(
             )
         }
     ) { innerPadding ->
-        val atual = item
+        val atual = detalhes
         if (atual == null) {
             Column(
                 modifier = Modifier
@@ -73,6 +72,7 @@ fun DetalhesScreen(
                 Text("Carregando item...")
             }
         } else {
+            val item = atual.item
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -80,10 +80,14 @@ fun DetalhesScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(atual.nome, style = MaterialTheme.typography.headlineSmall)
-                Text("Categoria: ${atual.categoria}", style = MaterialTheme.typography.bodyLarge)
-                Text("Código QR: ${atual.codigo}", style = MaterialTheme.typography.bodyLarge)
-                Text("Quantidade: ${atual.quantidade}", style = MaterialTheme.typography.bodyLarge)
+                Text(item.nome, style = MaterialTheme.typography.headlineSmall)
+                Text("Categoria: ${atual.nomeCategoria}", style = MaterialTheme.typography.bodyLarge)
+                Text("Código QR: ${item.codigo}", style = MaterialTheme.typography.bodyLarge)
+                Text("Quantidade: ${item.quantidade}", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = "Data de aquisição: ${item.dataAquisicao ?: "Não informada"}",
+                    style = MaterialTheme.typography.bodyLarge
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -92,7 +96,7 @@ fun DetalhesScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Button(
-                        onClick = { onEditarClick(atual.id) },
+                        onClick = { onEditarClick(item.id) },
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Editar")
@@ -113,12 +117,12 @@ fun DetalhesScreen(
                 AlertDialog(
                     onDismissRequest = { mostrarDialogExclusao = false },
                     title = { Text("Excluir item") },
-                    text = { Text("Deseja realmente excluir \"${atual.nome}\"? Esta ação não pode ser desfeita.") },
+                    text = { Text("Deseja realmente excluir \"${item.nome}\"? Esta ação não pode ser desfeita.") },
                     confirmButton = {
                         TextButton(
                             onClick = {
                                 mostrarDialogExclusao = false
-                                viewModel.excluirItem(atual, onSucesso = onVoltar)
+                                viewModel.excluirItem(item, onSucesso = onVoltar)
                             }
                         ) {
                             Text("Excluir", color = MaterialTheme.colorScheme.error)

@@ -26,8 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.qrlog.model.Item
-import com.seu.pacote.ui.InventarioViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,18 +38,20 @@ fun CadastroEdicaoScreen(
     var categoria by remember { mutableStateOf("") }
     var codigo by remember { mutableStateOf("") }
     var quantidadeTexto by remember { mutableStateOf("1") }
+    var dataAquisicao by remember { mutableStateOf("") }
     var mensagemErro by remember { mutableStateOf<String?>(null) }
 
     val modoEdicao = itemId != null && itemId > 0
 
     LaunchedEffect(itemId) {
-        if (modoEdicao) {
-            viewModel.buscarPorId(itemId) { encontrado ->
+        if (modoEdicao && itemId != null) {
+            viewModel.buscarDetalhesPorId(itemId) { encontrado ->
                 encontrado?.let {
-                    nome = it.nome
-                    categoria = it.categoria
-                    codigo = it.codigo
-                    quantidadeTexto = it.quantidade.toString()
+                    nome = it.item.nome
+                    categoria = it.nomeCategoria
+                    codigo = it.item.codigo
+                    quantidadeTexto = it.item.quantidade.toString()
+                    dataAquisicao = it.item.dataAquisicao.orEmpty()
                 }
             }
         }
@@ -109,6 +109,14 @@ fun CadastroEdicaoScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            OutlinedTextField(
+                value = dataAquisicao,
+                onValueChange = { dataAquisicao = it },
+                label = { Text("Data de aquisição (opcional, ex.: 13/12/2026)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
             mensagemErro?.let { erro ->
                 Text(
                     text = erro,
@@ -125,15 +133,13 @@ fun CadastroEdicaoScreen(
                         codigo.isBlank() -> mensagemErro = "O código é obrigatório."
                         qtd == null || qtd < 0 -> mensagemErro = "A quantidade deve ser um número maior ou igual a zero."
                         else -> {
-                            val item = Item(
-                                id = if (modoEdicao) itemId!! else 0,
-                                nome = nome.trim(),
-                                categoria = categoria.trim().ifBlank { "Geral" },
-                                codigo = codigo.trim(),
-                                quantidade = qtd
-                            )
                             viewModel.salvarItem(
-                                item = item,
+                                id = if (modoEdicao) itemId!! else 0,
+                                nome = nome,
+                                nomeCategoria = categoria,
+                                codigo = codigo,
+                                quantidade = qtd,
+                                dataAquisicao = dataAquisicao,
                                 onSucesso = onVoltar,
                                 onErroCodigoDuplicado = {
                                     mensagemErro = "Já existe um item cadastrado com este código."
