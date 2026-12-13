@@ -1,44 +1,34 @@
-package com.example.qrlog.ui
+package com.seu.pacote.ui
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import android.database.sqlite.SQLiteConstraintException
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.qrlog.data.AppDatabase
 import com.example.qrlog.model.Item
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class InventarioUiState(
     val itensAgrupados: Map<String, List<Item>> = emptyMap(),
-    val categorias: List<String> = emptyList(),
+    val categorias: List<String> = listOf("Todas"),
     val categoriaSelecionada: String = "Todas",
     val textoBusca: String = ""
 )
 
-class InventarioViewModel : ViewModel() {
+class InventarioViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val itensIniciais = listOf(
-        Item(1, "Clean Code", "Livros", "QR-LIV-001", 3),
-        Item(2, "Kotlin em Ação", "Livros", "QR-LIV-002", 2),
-        Item(3, "Estruturas de Dados", "Livros", "QR-LIV-003", 4),
-        Item(4, "Arquitetura Limpa", "Livros", "QR-LIV-004", 1),
-        Item(5, "Chave de Fenda Phillips", "Ferramentas", "QR-FER-001", 5),
-        Item(6, "Alicate de Corte", "Ferramentas", "QR-FER-002", 2),
-        Item(7, "Trena 5m", "Ferramentas", "QR-FER-003", 3),
-        Item(8, "Parafusadeira 12V", "Ferramentas", "QR-FER-004", 1),
-        Item(9, "Multímetro Digital", "Laboratório", "QR-LAB-001", 2),
-        Item(10, "Ferro de Solda 60W", "Laboratório", "QR-LAB-002", 3),
-        Item(11, "Protoboard 830 pontos", "Laboratório", "QR-LAB-003", 6),
-        Item(12, "Osciloscópio Portátil", "Laboratório", "QR-LAB-004", 1)
-    )
+    private val itemDao = AppDatabase.getInstance(application).itemDao()
 
-    private val _itens = MutableStateFlow(itensIniciais)
     private val _categoriaSelecionada = MutableStateFlow("Todas")
     private val _textoBusca = MutableStateFlow("")
 
     val uiState: StateFlow<InventarioUiState> = combine(
-        _itens,
+        itemDao.listarTodos(),
         _categoriaSelecionada,
         _textoBusca
     ) { itens, categoria, busca ->
@@ -68,5 +58,37 @@ class InventarioViewModel : ViewModel() {
 
     fun onTextoBuscaAlterado(novoTexto: String) {
         _textoBusca.value = novoTexto
+    }
+
+    fun buscarPorId(id: Int, onResult: (Item?) -> Unit) {
+        viewModelScope.launch {
+            onResult(itemDao.buscarPorId(id))
+        }
+    }
+
+    fun salvarItem(
+        item: Item,
+        onSucesso: () -> Unit,
+        onErroCodigoDuplicado: () -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                if (item.id == 0) {
+                    itemDao.inserir(item)
+                } else {
+                    itemDao.atualizar(item)
+                }
+                onSucesso()
+            } catch (_: SQLiteConstraintException) {
+                onErroCodigoDuplicado()
+            }
+        }
+    }
+
+    fun excluirItem(item: Item, onSucesso: () -> Unit) {
+        viewModelScope.launch {
+            itemDao.excluir(item)
+            onSucesso()
+        }
     }
 }
